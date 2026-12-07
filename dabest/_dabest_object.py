@@ -560,14 +560,6 @@ class Dabest(object):
         self.__experiment_label = experiment_label
         self.__x1_level = x1_level
 
-        if self.__is_paired and self.__output_data.isnull().values.any():
-            warn1 = f"NaN values detected under paired setting,"
-            warn2 = f" please check your data."
-            warnings.warn(warn1 + warn2)
-            if x is not None and y is not None:
-                rmname = self.__output_data[self.__output_data[y].isnull()][self.__id_col].tolist()
-                self.__output_data = self.__output_data[~self.__output_data[self.__id_col].isin(rmname)]
-
         # Check if there is a typo on paired
         if self.__is_paired and self.__is_paired not in ("baseline", "sequential"):
             err = "'{}' assigned for `paired` is not valid. Please use either 'baseline' or 'sequential'.".format(self.__is_paired)
@@ -663,6 +655,11 @@ class Dabest(object):
                 var_name=self.__xvar,
             )
 
+        if self.__is_paired:
+            # Pair observations by `id_col` and drop incomplete pairs; this must
+            # happen before missing values are dropped independently below.
+            plot_data = self._align_paired_data(plot_data)
+
         # Added in v0.2.7.
         plot_data.dropna(axis=0, how="any", subset=[self.__yvar], inplace=True)
 
@@ -678,6 +675,98 @@ class Dabest(object):
             )
 
         return plot_data
+
+    def _align_paired_data(self, plot_data):
+        """
+        Pair observations by `id_col` in paired designs.
+
+        For every tuple of groups in `idx`, only subjects with a valid (non-missing)
+        value in *every* group of that tuple are kept ("complete pairs"); the others
+        are excluded with a warning. The rows of each group are then arranged in the
+        same subject order, so that the i-th value of every group in the tuple belongs
+        to the same subject, irrespective of the row order of the input data.
+
+        The subjects are put in sorted `id_col` order, so the result does not depend on
+        the row order of the input data (the same seed gives the same bootstrap draws).
+        Repeated ids within a group are paired in order of appearance. If the groups
+        of a tuple have no id in common, `id_col` cannot identify subjects across
+        groups, and the observations are paired by row position instead.
+        """
+        xvar, yvar, id_col = self.__xvar, self.__yvar, self.__id_col
+
+        if plot_data[id_col].isnull().any():
+            err = "`id_col` ('{}') contains missing values. In a paired analysis,".format(id_col)
+            raise ValueError(err + " every observation needs a subject id.")
+
+        groups = plot_data[xvar].to_numpy()
+        ids = plot_data[id_col].to_numpy()
+        valid = plot_data[yvar].notna().to_numpy()
+
+        # A pairing key that is unique within each group: (subject id, n-th appearance).
+        # Ids are factorized in sorted order, so sorting the keys sorts the subjects by id.
+        occurrence = plot_data.groupby([xvar, id_col], sort=False, observed=True).cumcount().to_numpy()
+        if occurrence.max(initial=0) > 0:
+            warn1 = "`id_col` ('{}') has repeated values within a group;".format(id_col)
+            warnings.warn(warn1 + " repeated ids are paired in order of appearance.")
+        key = pd.factorize(plot_data[id_col], sort=True)[0].astype(np.int64) * (int(occurrence.max(initial=0)) + 1) + occurrence
+
+        keep = np.ones(len(plot_data), dtype=bool)
+        rank = np.zeros(len(plot_data), dtype=np.int64)
+
+        # Every group belongs to exactly one tuple of `idx`, so tuples can be handled separately.
+        for current_tuple in self.__idx:
+            names = tuple(current_tuple)
+            rows = np.flatnonzero(np.isin(groups, names))
+            t_groups, t_key, t_ids, t_valid = groups[rows], key[rows].copy(), ids[rows], valid[rows]
+            masks = [t_groups == g for g in names]
+
+            by_position = not set.intersection(*[set(t_key[m]) for m in masks])
+            if by_position:
+                sizes = [int(m.sum()) for m in masks]
+                if len(set(sizes)) != 1:
+                    err1 = "The groups {} have no `{}` values in common and different numbers".format(names, id_col)
+                    raise ValueError(err1 + " of observations ({}); they cannot be paired.".format(sizes))
+                for m in masks:
+                    t_key[m] = np.arange(m.sum())
+                warn1 = "The groups {} have no `{}` values in common;".format(names, id_col)
+                warnings.warn(warn1 + " observations are paired by row position.")
+
+            all_keys, complete = set(), None
+            for m in masks:
+                all_keys |= set(t_key[m])
+                valid_keys = set(t_key[m & t_valid])
+                complete = valid_keys if complete is None else complete & valid_keys
+
+            lost = all_keys - complete
+            if lost:
+                first_row = {k: i for i, k in reversed(list(enumerate(t_key)))}
+                lost_labels = [first_row[k] if by_position else t_ids[first_row[k]] for k in sorted(lost)]
+                shown = ", ".join(repr(i) for i in lost_labels[:5]) + (", ..." if len(lost_labels) > 5 else "")
+                warn1 = "Paired analysis of {}: {} subject(s) without a valid value in every group".format(names, len(lost))
+                warnings.warn(warn1 + " were excluded ({}: {}).".format("row positions" if by_position else "ids", shown))
+
+            complete_arr = np.fromiter(complete, dtype=np.int64, count=len(complete))
+            t_keep = np.zeros(len(rows), dtype=bool)
+            for m in masks:
+                t_keep[m] = np.isin(t_key[m], complete_arr)
+
+            # Canonical position of each complete subject: sorted id, then n-th appearance.
+            position = {k: i for i, k in enumerate(sorted(complete))}
+            t_rank = np.zeros(len(rows), dtype=np.int64)
+            for m in masks:
+                t_rank[m & t_keep] = [position[k] for k in t_key[m & t_keep]]
+
+            keep[rows], rank[rows] = t_keep, t_rank
+
+        plot_data, groups, rank = plot_data[keep], groups[keep], rank[keep]
+
+        # Within each group, put the rows into canonical subject order. Rows stay in
+        # their own group's slots, so the layout of the rest of the table is untouched.
+        order = np.arange(len(plot_data))
+        for g in pd.unique(groups):
+            slots = np.flatnonzero(groups == g)
+            order[slots] = slots[np.argsort(rank[slots], kind="stable")]
+        return plot_data.iloc[order].copy()
 
     def _compute_effectsize_dfs(self):
         '''
