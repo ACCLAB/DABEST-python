@@ -20,8 +20,10 @@ from numba import njit, prange
 from scipy.stats import norm
 from numpy import isnan
 
+_CACHE = "__file__" in globals()   # True in the .py module, False in the notebook test run
+
 # %% ../../nbs/API/confint_2group_diff.ipynb #8cf9b1fc
-@njit(cache=True, parallel=True)
+@njit(cache=_CACHE, parallel=True)
 def create_jackknife_indexes(data):
     """
     Given an array-like, creates a jackknife bootstrap.
@@ -45,7 +47,7 @@ def create_jackknife_indexes(data):
     return indexes
 
 
-@njit(cache=True, parallel=True)
+@njit(cache=_CACHE, parallel=True)
 def create_repeated_indexes(data):
     """
     Convenience function. Given an array-like with length N,
@@ -124,7 +126,7 @@ def _calc_accel(jack_dist):
         return numer / denom
 
 
-@njit(cache=True) # parallelization must be turned off for random number generation
+@njit(cache=_CACHE) # parallelization must be turned off for random number generation
 def bootstrap_indices(is_paired, x0_len, x1_len, resamples, random_seed):
     np.random.seed(random_seed)
     indices = np.empty((resamples, x0_len if is_paired else x0_len + x1_len), dtype=np.int64)
@@ -162,7 +164,7 @@ def compute_bootstrapped_diff(
     return out
 
 
-@njit(cache=True)
+@njit(cache=_CACHE)
 def delta2_bootstrap_loop(x1, x2, x3, x4, resamples, pooled_sd, rng_seed, is_paired, proportional=False):
     """
     Compute bootstrapped differences for delta-delta, handling both regular and proportional data
@@ -278,7 +280,7 @@ def _compute_alpha_from_ci(ci):
     return (100.0 - ci) / 100.0
 
 
-@njit(cache=True)
+@njit(cache=_CACHE)
 def _compute_quantile(z, bias, acceleration):
     numer = bias + z
     denom = 1 - (acceleration * numer)
@@ -314,7 +316,7 @@ def compute_interval_limits(bias, acceleration, n_boots, ci=95):
     return low, high
 
 
-@njit(cache=True)
+@njit(cache=_CACHE)
 def calculate_group_var(control_var, control_N, test_var, test_N):
     
     pooled_var = ((control_N - 1) * control_var + (test_N - 1) * test_var) / (control_N + test_N - 2) 
