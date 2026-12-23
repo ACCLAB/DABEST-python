@@ -215,6 +215,14 @@ class Dabest(object):
         return self.__median_diff
 
     @property
+    def hodges_lehmann(self):
+        """
+        Returns an :py:class:`EffectSizeDataFrame` for the Hodges-Lehmann estimator, its confidence interval, and relevant statistics, for all comparisons as indicated via the `idx` and `paired` argument in `dabest.load()`.
+
+        """
+        return self.__hodges_lehmann
+
+    @property
     def cohens_d(self):
         """
         Returns an :py:class:`EffectSizeDataFrame` for the standardized mean difference Cohen's `d`, its confidence interval, and relevant statistics, for all comparisons as indicated via the `idx` and `paired` argument in `dabest.load()`.
@@ -706,6 +714,10 @@ class Dabest(object):
 
         self.__median_diff = EffectSizeDataFrame(
             self, "median_diff", **effectsize_df_kwargs
+        )
+
+        self.__hodges_lehmann = EffectSizeDataFrame(
+            self, "hodges_lehmann", **effectsize_df_kwargs
         )
 
         self.__cohens_d = EffectSizeDataFrame(self, "cohens_d", **effectsize_df_kwargs)

@@ -2,6 +2,15 @@
 
 <!-- do not remove -->
 
+## Unreleased
+
+### New Features
+1. **Hodges-Lehmann estimator**:
+   - Add the Hodges-Lehmann estimator as a new effect size, accessible via `dabest.load(...).hodges_lehmann`.
+   - For unpaired data, the estimator is the median of all pairwise `test - control` differences. For paired data, it is the median of all Walsh averages of the paired differences.
+   - Bootstrap BCa/percentile confidence intervals, permutation tests, paired designs, plotting, forest plots, and multi-contrast objects are supported in the same way as the existing effect sizes. Delta-delta and mini-meta remain intentionally unsupported and report that clearly.
+   - Add a dedicated tutorial covering the statistical rationale, paired and unpaired use, plotting, and limitations.
+
 ## v2025.10.20
 
 ### New Features

@@ -14,13 +14,14 @@ from scipy.stats import mannwhitneyu
 
 
 # %% auto #0
-__all__ = ['two_group_difference', 'func_difference', 'cohens_d', 'cohens_h', 'hedges_g', 'cliffs_delta', 'weighted_delta']
+__all__ = ['two_group_difference', 'func_difference', 'hodges_lehmann', 'cohens_d', 'cohens_h', 'hedges_g', 'cliffs_delta',
+           'weighted_delta']
 
 # %% ../../nbs/API/effsize.ipynb #0547f8a7
 def two_group_difference(control:list|tuple|np.ndarray, #Accepts lists, tuples, or numpy ndarrays of numeric types.
                          test:list|tuple|np.ndarray, #Accepts lists, tuples, or numpy ndarrays of numeric types.
                          is_paired=None, #If not None, returns the paired Cohen's d
-                         effect_size:str="mean_diff" # Any one of the following effect sizes: ["mean_diff", "median_diff", "cohens_d", "hedges_g", "cliffs_delta"]
+                         effect_size:str="mean_diff" # Any one of the following effect sizes: ["mean_diff", "median_diff", "hodges_lehmann", "cohens_d", "cohens_h", "hedges_g", "cliffs_delta"]
                         )->float: #  The desired effect size.
     """
     Computes the following metrics for control and test:
@@ -30,6 +31,7 @@ def two_group_difference(control:list|tuple|np.ndarray, #Accepts lists, tuples, 
             * Cohen's d
             * Hedges' g
         - Median difference
+        - Hodges-Lehmann estimator (paired or unpaired)
         - Cliff's Delta
         - Cohen's h (distance between two proportions)
 
@@ -64,6 +66,13 @@ def two_group_difference(control:list|tuple|np.ndarray, #Accepts lists, tuples, 
         median_diff:    This is the median of `control` subtracted from the
                         median of `test`.
 
+        hodges_lehmann: This is the Hodges-Lehmann estimator of the shift
+                        between `test` and `control`. For unpaired data, it
+                        is the median of all pairwise differences
+                        (`test - control`). For paired data, it is the median
+                        of all Walsh averages of the paired differences.
+                        See https://en.wikipedia.org/wiki/Hodges%E2%80%93Lehmann_estimator
+
     """
 
     if not isinstance(control, np.ndarray):
@@ -83,6 +92,9 @@ def two_group_difference(control:list|tuple|np.ndarray, #Accepts lists, tuples, 
                 "refer to https://github.com/ACCLAB/DABEST-python/issues/129 \n"
         warnings.warn(message=mes1+mes2, category=UserWarning)
         return func_difference(control, test, np.median, is_paired)
+
+    if effect_size == "hodges_lehmann":
+        return hodges_lehmann(control, test, is_paired)
 
     if effect_size == "cohens_d":
         return cohens_d(control, test, is_paired)
@@ -135,6 +147,74 @@ def func_difference(control:list|tuple|np.ndarray, # NaNs are automatically disc
     control = control[~np.isnan(control)]
     test    = test[~np.isnan(test)]
     return func(test) - func(control)
+
+
+# %% ../../nbs/API/effsize.ipynb #8f2c4b1a
+@njit(cache=True)
+def _hodges_lehmann_unpaired(control, test):
+    """Median of all pairwise test - control differences (Numba helper)."""
+    m = len(control)
+    n = len(test)
+    differences = np.empty(m * n, dtype=np.float64)
+    idx = 0
+    for i in range(m):
+        for j in range(n):
+            differences[idx] = test[j] - control[i]
+            idx += 1
+    return np.median(differences)
+
+
+@njit(cache=True)
+def _hodges_lehmann_paired(differences):
+    """Median of all Walsh averages of paired differences (Numba helper)."""
+    n = len(differences)
+    walsh_averages = np.empty(n * (n + 1) // 2, dtype=np.float64)
+    idx = 0
+    for i in range(n):
+        for j in range(i, n):
+            walsh_averages[idx] = 0.5 * (differences[i] + differences[j])
+            idx += 1
+    return np.median(walsh_averages)
+
+
+def hodges_lehmann(control:list|tuple|np.ndarray,
+                   test:list|tuple|np.ndarray,
+                   is_paired:str=None # If not None, returns the paired Hodges-Lehmann estimator.
+                  )->float:
+    """
+    Computes the Hodges-Lehmann estimator for test v.s. control.
+
+    If `is_paired` is None, returns the two-sample estimator: the median of
+    all `m * n` pairwise differences between the test and control samples.
+
+    If `is_paired` is not None, returns the one-sample (pseudomedian)
+    estimator of the paired differences: the median of all `n * (n + 1) / 2`
+    Walsh averages, including the self-pairs.
+
+    NaNs are discarded. For paired data, a pair is discarded when either
+    member is NaN.
+
+    See https://en.wikipedia.org/wiki/Hodges%E2%80%93Lehmann_estimator
+    """
+    control = np.asarray(control, dtype=float)
+    test = np.asarray(test, dtype=float)
+    if control.ndim != 1 or test.ndim != 1:
+        raise ValueError("`control` and `test` must be one-dimensional.")
+
+    if is_paired:
+        if len(control) != len(test):
+            raise ValueError("The two arrays supplied do not have the same length.")
+        non_nan = ~np.isnan(control) & ~np.isnan(test)
+        differences = test[non_nan] - control[non_nan]
+        if differences.size == 0:
+            raise ValueError("The Hodges-Lehmann estimator is undefined for empty arrays.")
+        return float(_hodges_lehmann_paired(differences))
+
+    control = control[~np.isnan(control)]
+    test = test[~np.isnan(test)]
+    if control.size == 0 or test.size == 0:
+        raise ValueError("The Hodges-Lehmann estimator is undefined for empty arrays.")
+    return float(_hodges_lehmann_unpaired(control, test))
 
 
 # %% ../../nbs/API/effsize.ipynb #c6dd20e4
