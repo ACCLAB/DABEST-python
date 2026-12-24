@@ -23,7 +23,7 @@ dabest = "dabest._modidx:d"
 
 [project.optional-dependencies]
 # Temporary pins while nbdev 3.3.38 is incompatible with execnb >= 0.4.2.
-dev = ['pytest~=8.3.4', 'pytest-mpl~=0.17.0', 'execnb<0.4.2', 'fastcore<2.3.29']
+dev = ['pytest~=8.3.4', 'pytest-mpl~=0.17.0', 'ipython', 'execnb<0.4.2', 'fastcore<2.3.29']
 
 [tool.setuptools.dynamic]
 version = {attr = "dabest.__version__"}
@@ -36,4 +36,5 @@ branch = 'master'
 readme_nb = 'read_me.ipynb'
 jupyter_hooks = true
 custom_sidebar = true
+test_use_ipython = true
 title = 'dabest'
