@@ -68,7 +68,7 @@ class MultiContrast:
     def _validate_effect_size(self, effect_size: str) -> str:
         """Validate effect size parameter (from forest_plot)."""
         possible_effect_sizes = [
-            'mean_diff', 'median_diff', 'cohens_d', 
+            'mean_diff', 'median_diff', 'hodges_lehmann', 'cohens_d',
             'cohens_h', 'cliffs_delta', 'hedges_g', 'delta_g'
         ]
         

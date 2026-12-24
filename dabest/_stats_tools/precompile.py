@@ -32,6 +32,8 @@ def precompile_all():
     funcs = [
         # effsize.py functions
         (effsize.cohens_d, (dummy_control, dummy_test)),
+        (effsize._hodges_lehmann_unpaired, (dummy_control, dummy_test)),
+        (effsize._hodges_lehmann_paired, (dummy_control,)),
         (effsize._mann_whitney_u, (dummy_control, dummy_test)),
         (effsize._cliffs_delta_core, (dummy_control, dummy_test)),
         (effsize._compute_standardizers, (dummy_control, dummy_test)),

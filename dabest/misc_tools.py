@@ -962,6 +962,7 @@ def initialize_fig(
     contrast_label_dict = {
         "mean_diff": "mean difference",
         "median_diff": "median difference",
+        "hodges_lehmann": "Hodges-Lehmann difference",
         "cohens_d": "Cohen's d",
         "hedges_g": "Hedges' g",
         "cliffs_delta": "Cliff's delta",
@@ -977,7 +978,8 @@ def initialize_fig(
         if is_paired:
             contrast_label = "Paired\n{}".format(default_contrast_label)
         else:
-            contrast_label = default_contrast_label.capitalize()
+            # Preserve internal capitalisation (e.g. "Hodges-Lehmann").
+            contrast_label = default_contrast_label[0].upper() + default_contrast_label[1:]
     else:
         contrast_label = plot_kwargs["contrast_label"]
 
@@ -1427,6 +1429,7 @@ def gardner_altman_adjustments(
     )
 
     og_xlim_raw, og_ylim_raw = rawdata_axes.get_xlim(), rawdata_axes.get_ylim()
+    difference = float(results.difference[0])
     
     # Normalize ylims and despine the floating contrast axes.
     # Check that the effect size is within the swarm ylims.
@@ -1439,19 +1442,23 @@ def gardner_altman_adjustments(
         test_group_summary = (
             plot_data.groupby(xvar, observed=False).mean(numeric_only=True).loc[current_group, yvar]
         )
-    elif effect_size_type == "median_diff":
+    elif effect_size_type in ["median_diff", "hodges_lehmann"]:
         control_group_summary = (
             plot_data.groupby(xvar, observed=False).median(numeric_only=True).loc[current_control, yvar]
         )
         test_group_summary = (
             plot_data.groupby(xvar, observed=False).median(numeric_only=True).loc[current_group, yvar]
         )
+        if effect_size_type == "hodges_lehmann":
+            # The HLE is a shift estimator, so draw the effect line at the
+            # control median shifted by the estimate rather than at the test
+            # median. This keeps it aligned with the contrast axis and with
+            # the reference line at the control median.
+            test_group_summary = control_group_summary + difference
 
     _, contrast_xlim_max = contrast_axes.get_xlim()
 
-    difference = float(results.difference[0])
-
-    if effect_size_type in ["mean_diff", "median_diff"]:
+    if effect_size_type in ["mean_diff", "median_diff", "hodges_lehmann"]:
         # Align 0 of contrast_axes to reference group mean of rawdata_axes.
         # If the effect size is positive, shift the contrast axis up.
         rawdata_ylims = np.array(rawdata_axes.get_ylim())
