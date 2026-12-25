@@ -41,7 +41,8 @@ class TwoGroupsEffectSize(object):
             These should be numerical iterables.
         effect_size : string.
             Any one of the following are accepted inputs:
-            'mean_diff', 'median_diff', 'cohens_d', 'hedges_g', or 'cliffs_delta'
+            'mean_diff', 'median_diff', 'hodges_lehmann', 'cohens_d',
+            'cohens_h', 'hedges_g', or 'cliffs_delta'
         is_paired : string, default None
         resamples : int, default 5000
             The number of bootstrap resamples to be taken for the calculation
@@ -105,6 +106,7 @@ class TwoGroupsEffectSize(object):
         self.__EFFECT_SIZE_DICT = {
             "mean_diff": "mean difference",
             "median_diff": "median difference",
+            "hodges_lehmann": "Hodges-Lehmann difference",
             "cohens_d": "Cohen's d",
             "cohens_h": "Cohen's h",
             "hedges_g": "Hedges' g",
@@ -357,7 +359,7 @@ class TwoGroupsEffectSize(object):
                     "For detailed information, please refer to https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.wilcoxon.html "
                     .format(e))
 
-            if self.__effect_size != "median_diff":
+            if self.__effect_size not in ["median_diff", "hodges_lehmann"]:
                 # Paired Student's t-test.
                 paired_t = spstats.ttest_rel(
                     self.__control, self.__test, nan_policy="omit"
@@ -396,6 +398,20 @@ class TwoGroupsEffectSize(object):
             )
             self.__pvalue_brunner_munzel = brunner_munzel.pvalue
             self.__statistic_brunner_munzel = brunner_munzel.statistic
+
+        elif self.__effect_size == "hodges_lehmann":
+            # The Mann-Whitney U test is the rank-based companion to the
+            # unpaired Hodges-Lehmann estimator.
+            try:
+                mann_whitney = spstats.mannwhitneyu(
+                    self.__control, self.__test, alternative="two-sided"
+                )
+                self.__pvalue_mann_whitney = mann_whitney.pvalue
+                self.__statistic_mann_whitney = mann_whitney.statistic
+            except ValueError as e:
+                warnings.warn("Mann-Whitney test could not be performed. This might be due "
+                  "to identical rank values in both control and test groups. "
+                  "Details: {}".format(e))
 
         elif self.__effect_size == "median_diff":
             # According to scipy's documentation of the function,
@@ -1160,7 +1176,7 @@ class EffectSizeDataFrame(object):
         show_delta2=True, # Would pref switch to delta_delta instead of delta2
         show_mini_meta=True,
 
-        group_summaries="mean_sd",
+        group_summaries="auto",
         # err_color=None, # Not intuitive name and doesnt fit with group_summaries argument    
         fig_size=None,
         dpi=100,
@@ -1184,7 +1200,7 @@ class EffectSizeDataFrame(object):
         fontsize_delta2label=12,
 
         # Raw bars, Contrast bars, delta text, and delta dots
-        raw_bars=True, # swarm_bars=True, OLD          
+        raw_bars="auto", # swarm_bars=True, OLD
         raw_bars_kwargs=None, # swarm_bars_kwargs=None, OLD
         contrast_bars=True,
         contrast_bars_kwargs=None,
@@ -1303,12 +1319,17 @@ class EffectSizeDataFrame(object):
         show_delta2, show_mini_meta : boolean, default True
             If delta-delta or mini-meta delta is calculated, whether or not to
             show the delta-delta plot or mini-meta plot.
-        group_summaries : ['mean_sd', 'median_quartiles', 'None'], default "mean_sd".
+        group_summaries : ['mean_sd', 'median_quartiles', 'auto', 'None'], default "auto".
             Plots the summary statistics for each group. If 'mean_sd', then
             the mean and standard deviation of each group is plotted as a
-            notched line beside each group. For proportion and Sankey plots, this error is the binomial standard error (BSE), sqrt(p(1-p)/n), not the SD. If 'median_quantiles', then the
+            notched line beside each group. For proportion and Sankey plots, this error is the binomial standard error (BSE), sqrt(p(1-p)/n), not the SD. If 'median_quartiles', then the
             median and 25th and 75th percentiles of each group is plotted
-            instead. If 'None', the summaries are not shown.
+            instead. 'auto' selects 'median_quartiles' for `median_diff`,
+            `hodges_lehmann`, and `cliffs_delta`, and 'mean_sd' for the other
+            effect sizes. If 'None', the summaries are not shown. For the
+            Hodges-Lehmann estimator, the contrast axis in a Gardner-Altman
+            plot is aligned with the control group's median, so the default
+            median/quartile summaries match that alignment.
         fig_size : tuple, default None
             The desired dimensions of the figure as a (length, width) tuple.
         dpi : int, default 100
@@ -1376,8 +1397,12 @@ class EffectSizeDataFrame(object):
         fontsize_delta2label : float, default 12
             Font size for the delta-delta axes ylabel.
             
-        raw_bars : boolean, default True
-            Whether or not to display the raw bars.
+        raw_bars : boolean or 'auto', default "auto"
+            Whether or not to display the raw bars. Raw bars extend from zero
+            to each group's mean. 'auto' disables them for `median_diff`,
+            `hodges_lehmann`, and `cliffs_delta` and enables them for other
+            effect sizes. Set `raw_bars=True` explicitly to show mean bars for
+            a median-based effect size.
         raw_bars_kwargs : dict, default None
             Pass relevant keyword arguments to the raw bars. Pass any keyword arguments accepted by 
             matplotlib.patches.Rectangle here, as a string. If None, the following keywords are passed:
@@ -1672,7 +1697,8 @@ class PermutationTest:
         These should be numerical iterables.
     effect_size : string.
         Any one of the following are accepted inputs:
-        'mean_diff', 'median_diff', 'cohens_d', 'hedges_g', or 'cliffs_delta'
+        'mean_diff', 'median_diff', 'hodges_lehmann', 'cohens_d',
+        'cohens_h', 'hedges_g', or 'cliffs_delta'
     is_paired : string, default None
     permutation_count : int, default 10000
         The number of permutations (reshuffles) to perform.
@@ -1698,7 +1724,7 @@ class PermutationTest:
     
     def __init__(self, control: array,
                  test: array, # These should be numerical iterables.
-                 effect_size:str, # Any one of the following are accepted inputs: 'mean_diff', 'median_diff', 'cohens_d', 'hedges_g', or 'cliffs_delta'
+                 effect_size:str, # Any one of the following are accepted inputs: 'mean_diff', 'median_diff', 'hodges_lehmann', 'cohens_d', 'cohens_h', 'hedges_g', or 'cliffs_delta'
                  is_paired:str=None,
                  permutation_count:int=5000, # The number of permutations (reshuffles) to perform.
                  random_seed:int=12345,#`random_seed` is used to seed the random number generator during bootstrap resampling. This ensures that the generated permutations are replicable.
@@ -1734,6 +1760,15 @@ class PermutationTest:
         self.__permutations = []
         self.__permutations_var = []
 
+        # DABEST has historically computed the permutation statistic as if
+        # the data were unpaired. The paired Hodges-Lehmann estimator is
+        # defined on within-pair differences, so the observed and permuted
+        # statistics must both use the paired estimator. Other effect sizes
+        # retain their existing behaviour.
+        permutation_is_paired = (
+            is_paired if effect_size == "hodges_lehmann" else False
+        )
+
         for i in range(int(self.__permutation_count)):
             if is_paired:
                 # Select which control-test pairs to swap.
@@ -1756,7 +1791,7 @@ class PermutationTest:
 
 
             es = two_group_difference(control_sample, test_sample, 
-                                    False, effect_size)
+                                    permutation_is_paired, effect_size)
             
             group_var = calculate_group_var(var(control_sample, ddof=1), 
                                       CONTROL_LEN, 

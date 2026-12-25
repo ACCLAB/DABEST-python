@@ -98,6 +98,23 @@ def get_unique_categories(names):
         # For dict_keys and other iterables
         return np.unique(list(names))
 
+def _resolve_median_iqr_defaults(effect_size, group_summaries, raw_bars):
+    """Resolve effect-size-aware defaults for raw summaries."""
+    median_iqr_effect_sizes = {"median_diff", "hodges_lehmann", "cliffs_delta"}
+
+    if group_summaries == "auto":
+        group_summaries = (
+            "median_quartiles"
+            if effect_size in median_iqr_effect_sizes
+            else "mean_sd"
+        )
+
+    if raw_bars == "auto":
+        raw_bars = effect_size not in median_iqr_effect_sizes
+
+    return group_summaries, raw_bars
+
+
 def get_params(
         effectsize_df: object, 
         plot_kwargs: dict,
@@ -546,6 +563,7 @@ def get_color_palette(
 
     # Create color palette that will be shared across subplots.
     color_col = plot_kwargs["color_col"]
+
     if color_col is None:
         color_groups = pd.unique(plot_data[xvar])
         bootstraps_color_by_group = True
@@ -555,11 +573,10 @@ def get_color_palette(
         color_groups = pd.unique(plot_data[color_col])
         bootstraps_color_by_group = False
     if show_pairs:
-        if plot_kwargs["custom_palette"] is not None:
-            if delta2 or sankey:
-                bootstraps_color_by_group = False
-            else:
-                bootstraps_color_by_group = True
+        # When `color_col` is given, the palette is keyed by the `color_col`
+        # categories, so the bootstraps cannot be coloured by the x-axis group.
+        if plot_kwargs["custom_palette"] is not None and color_col is None:
+            bootstraps_color_by_group = not (delta2 or sankey)
         else:
             bootstraps_color_by_group = False
 
@@ -632,7 +649,14 @@ def get_color_palette(
                     k: custom_pal[k] for k in all_plot_groups if k in color_groups
                 }
             else:
-                raise ValueError("The `custom_palette` dictionary is not supported when `color_col` is not None.")
+                missing = [k for k in color_groups if k not in custom_pal]
+                if missing:
+                    err1 = "The `custom_palette` dictionary is missing colors for the "
+                    err2 = "following `{}` groups: {}.".format(color_col, missing)
+                    raise ValueError(err1 + err2)
+                groups_in_palette = {
+                    k: custom_pal[k] for k in color_groups
+                }
 
             names = groups_in_palette.keys()
             unsat_colors = groups_in_palette.values()
@@ -955,6 +979,7 @@ def initialize_fig(
     contrast_label_dict = {
         "mean_diff": "mean difference",
         "median_diff": "median difference",
+        "hodges_lehmann": "Hodges-Lehmann difference",
         "cohens_d": "Cohen's d",
         "hedges_g": "Hedges' g",
         "cliffs_delta": "Cliff's delta",
@@ -970,7 +995,8 @@ def initialize_fig(
         if is_paired:
             contrast_label = "Paired\n{}".format(default_contrast_label)
         else:
-            contrast_label = default_contrast_label.capitalize()
+            # Preserve internal capitalisation (e.g. "Hodges-Lehmann").
+            contrast_label = default_contrast_label[0].upper() + default_contrast_label[1:]
     else:
         contrast_label = plot_kwargs["contrast_label"]
 
@@ -1420,6 +1446,7 @@ def gardner_altman_adjustments(
     )
 
     og_xlim_raw, og_ylim_raw = rawdata_axes.get_xlim(), rawdata_axes.get_ylim()
+    difference = float(results.difference[0])
     
     # Normalize ylims and despine the floating contrast axes.
     # Check that the effect size is within the swarm ylims.
@@ -1432,19 +1459,23 @@ def gardner_altman_adjustments(
         test_group_summary = (
             plot_data.groupby(xvar, observed=False).mean(numeric_only=True).loc[current_group, yvar]
         )
-    elif effect_size_type == "median_diff":
+    elif effect_size_type in ["median_diff", "hodges_lehmann"]:
         control_group_summary = (
             plot_data.groupby(xvar, observed=False).median(numeric_only=True).loc[current_control, yvar]
         )
         test_group_summary = (
             plot_data.groupby(xvar, observed=False).median(numeric_only=True).loc[current_group, yvar]
         )
+        if effect_size_type == "hodges_lehmann":
+            # The HLE is a shift estimator, so draw the effect line at the
+            # control median shifted by the estimate rather than at the test
+            # median. This keeps it aligned with the contrast axis and with
+            # the reference line at the control median.
+            test_group_summary = control_group_summary + difference
 
     _, contrast_xlim_max = contrast_axes.get_xlim()
 
-    difference = float(results.difference[0])
-
-    if effect_size_type in ["mean_diff", "median_diff"]:
+    if effect_size_type in ["mean_diff", "median_diff", "hodges_lehmann"]:
         # Align 0 of contrast_axes to reference group mean of rawdata_axes.
         # If the effect size is positive, shift the contrast axis up.
         rawdata_ylims = np.array(rawdata_axes.get_ylim())
