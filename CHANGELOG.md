@@ -11,6 +11,9 @@
    - Bootstrap BCa/percentile confidence intervals, permutation tests, paired designs, plotting, forest plots, and multi-contrast objects are supported in the same way as the existing effect sizes. Delta-delta and mini-meta remain intentionally unsupported and report that clearly.
    - Add a dedicated tutorial covering the statistical rationale, paired and unpaired use, plotting, and limitations.
 
+2. **Median/IQR defaults for median-based effect sizes**:
+   - `median_diff`, `hodges_lehmann`, and `cliffs_delta` now default to `group_summaries="median_quartiles"` and disable the mean-based `raw_bars`. Pass `group_summaries="mean_sd"` or `raw_bars=True` to restore the previous display.
+
 ## v2025.10.20
 
 ### New Features

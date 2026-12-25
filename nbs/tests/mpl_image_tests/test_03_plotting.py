@@ -144,6 +144,18 @@ def test_02_gardner_altman_unpaired_mediandiff():
 
 
 @pytest.mark.mpl_image_compare(tolerance=8)
+def test_02b_gardner_altman_unpaired_hodges_lehmann():
+    plt.rcdefaults()
+    return two_groups_unpaired.hodges_lehmann.plot()
+
+
+@pytest.mark.mpl_image_compare(tolerance=8)
+def test_02c_cumming_unpaired_cliffs_delta():
+    plt.rcdefaults()
+    return two_groups_unpaired.cliffs_delta.plot()
+
+
+@pytest.mark.mpl_image_compare(tolerance=8)
 def test_03_gardner_altman_unpaired_hedges_g():
     plt.rcdefaults()
     return two_groups_unpaired.hedges_g.plot()

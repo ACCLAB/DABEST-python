@@ -1176,7 +1176,7 @@ class EffectSizeDataFrame(object):
         show_delta2=True, # Would pref switch to delta_delta instead of delta2
         show_mini_meta=True,
 
-        group_summaries="mean_sd",
+        group_summaries="auto",
         # err_color=None, # Not intuitive name and doesnt fit with group_summaries argument    
         fig_size=None,
         dpi=100,
@@ -1200,7 +1200,7 @@ class EffectSizeDataFrame(object):
         fontsize_delta2label=12,
 
         # Raw bars, Contrast bars, delta text, and delta dots
-        raw_bars=True, # swarm_bars=True, OLD          
+        raw_bars="auto", # swarm_bars=True, OLD
         raw_bars_kwargs=None, # swarm_bars_kwargs=None, OLD
         contrast_bars=True,
         contrast_bars_kwargs=None,
@@ -1319,15 +1319,17 @@ class EffectSizeDataFrame(object):
         show_delta2, show_mini_meta : boolean, default True
             If delta-delta or mini-meta delta is calculated, whether or not to
             show the delta-delta plot or mini-meta plot.
-        group_summaries : ['mean_sd', 'median_quartiles', 'None'], default "mean_sd".
+        group_summaries : ['mean_sd', 'median_quartiles', 'auto', 'None'], default "auto".
             Plots the summary statistics for each group. If 'mean_sd', then
             the mean and standard deviation of each group is plotted as a
-            notched line beside each group. For proportion and Sankey plots, this error is the binomial standard error (BSE), sqrt(p(1-p)/n), not the SD. If 'median_quantiles', then the
+            notched line beside each group. For proportion and Sankey plots, this error is the binomial standard error (BSE), sqrt(p(1-p)/n), not the SD. If 'median_quartiles', then the
             median and 25th and 75th percentiles of each group is plotted
-            instead. If 'None', the summaries are not shown. For the
+            instead. 'auto' selects 'median_quartiles' for `median_diff`,
+            `hodges_lehmann`, and `cliffs_delta`, and 'mean_sd' for the other
+            effect sizes. If 'None', the summaries are not shown. For the
             Hodges-Lehmann estimator, the contrast axis in a Gardner-Altman
-            plot is aligned with the control group's median, so
-            'median_quartiles' gives a summary that matches that alignment.
+            plot is aligned with the control group's median, so the default
+            median/quartile summaries match that alignment.
         fig_size : tuple, default None
             The desired dimensions of the figure as a (length, width) tuple.
         dpi : int, default 100
@@ -1395,8 +1397,12 @@ class EffectSizeDataFrame(object):
         fontsize_delta2label : float, default 12
             Font size for the delta-delta axes ylabel.
             
-        raw_bars : boolean, default True
-            Whether or not to display the raw bars.
+        raw_bars : boolean or 'auto', default "auto"
+            Whether or not to display the raw bars. Raw bars extend from zero
+            to each group's mean. 'auto' disables them for `median_diff`,
+            `hodges_lehmann`, and `cliffs_delta` and enables them for other
+            effect sizes. Set `raw_bars=True` explicitly to show mean bars for
+            a median-based effect size.
         raw_bars_kwargs : dict, default None
             Pass relevant keyword arguments to the raw bars. Pass any keyword arguments accepted by 
             matplotlib.patches.Rectangle here, as a string. If None, the following keywords are passed:

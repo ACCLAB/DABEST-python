@@ -98,6 +98,23 @@ def get_unique_categories(names):
         # For dict_keys and other iterables
         return np.unique(list(names))
 
+def _resolve_median_iqr_defaults(effect_size, group_summaries, raw_bars):
+    """Resolve effect-size-aware defaults for raw summaries."""
+    median_iqr_effect_sizes = {"median_diff", "hodges_lehmann", "cliffs_delta"}
+
+    if group_summaries == "auto":
+        group_summaries = (
+            "median_quartiles"
+            if effect_size in median_iqr_effect_sizes
+            else "mean_sd"
+        )
+
+    if raw_bars == "auto":
+        raw_bars = effect_size not in median_iqr_effect_sizes
+
+    return group_summaries, raw_bars
+
+
 def get_params(
         effectsize_df: object, 
         plot_kwargs: dict,

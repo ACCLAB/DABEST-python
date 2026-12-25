@@ -46,7 +46,7 @@ def effectsize_df_plotter(effectsize_df: object, **plot_kwargs) -> matplotlib.fi
         show_pairs=True,
         show_sample_size=True,
         show_delta2=True, show_mini_meta=True,
-        group_summaries="mean_sd",
+        group_summaries="auto",
         fig_size=None,
         dpi=100,
         ax=None,
@@ -63,7 +63,7 @@ def effectsize_df_plotter(effectsize_df: object, **plot_kwargs) -> matplotlib.fi
         fontsize_contrastxlabel=12, fontsize_contrastylabel=12,
         fontsize_delta2label=12,
 
-        raw_bars=True, raw_bars_kwargs=None,
+        raw_bars="auto", raw_bars_kwargs=None,
         contrast_bars=True, contrast_bars_kwargs=None,
         reference_band=None, reference_band_kwargs=None,
         delta_text=True, delta_text_kwargs=None,
@@ -97,7 +97,8 @@ def effectsize_df_plotter(effectsize_df: object, **plot_kwargs) -> matplotlib.fi
         draw_zeroline,
         redraw_dependent_spines,
         redraw_independent_spines,
-        prepare_bars_for_plot
+        prepare_bars_for_plot,
+        _resolve_median_iqr_defaults
     )
     from .plot_tools import (
         error_bar,
@@ -114,6 +115,14 @@ def effectsize_df_plotter(effectsize_df: object, **plot_kwargs) -> matplotlib.fi
         add_counts_to_prop_plots,
         add_bars_to_plot
     )
+
+    group_summaries, raw_bars = _resolve_median_iqr_defaults(
+        effectsize_df.effect_size,
+        plot_kwargs.get("group_summaries", "auto"),
+        plot_kwargs.get("raw_bars", "auto"),
+    )
+    plot_kwargs["group_summaries"] = group_summaries
+    plot_kwargs["raw_bars"] = raw_bars
 
     warnings.filterwarnings(
         "ignore", "This figure includes Axes that are not compatible with tight_layout"

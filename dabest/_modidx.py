@@ -86,6 +86,8 @@ d = { 'syms': { 'dabest._stats_tools.confint_1group': { 'dabest._stats_tools.con
                                    'dabest.misc_tools.get_varname': ('API/misc_tools.html#get_varname', 'dabest/misc_tools.py'),
                                    'dabest.misc_tools.get_unique_categories': ( 'API/misc_tools.html#get_unique_categories',
                                                                                 'dabest/misc_tools.py'),
+                                   'dabest.misc_tools._resolve_median_iqr_defaults': ( 'API/misc_tools.html#_resolve_median_iqr_defaults',
+                                                                                       'dabest/misc_tools.py'),
                                    'dabest.misc_tools.get_params': ('API/misc_tools.html#get_params', 'dabest/misc_tools.py'),
                                    'dabest.misc_tools.get_kwargs': ('API/misc_tools.html#get_kwargs', 'dabest/misc_tools.py'),
                                    'dabest.misc_tools.get_color_palette': ('API/misc_tools.html#get_color_palette', 'dabest/misc_tools.py'),
