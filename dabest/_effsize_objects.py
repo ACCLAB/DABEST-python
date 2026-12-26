@@ -1765,7 +1765,7 @@ class PermutationTest:
             self.__permutations.append(es)
             self.__permutations_var.append(group_var)
 
-            if abs(es) > THRESHOLD:
+            if abs(es) >= THRESHOLD:
                 EXTREME_COUNT += 1.
                 
         if ps_adjust:

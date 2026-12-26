@@ -148,7 +148,7 @@ class DeltaDelta(object):
             self.__permutations[1] - self.__permutations[0]
         )
 
-        count = sum(np.abs(self.__permutations_delta_delta) > THRESHOLD)
+        count = sum(np.abs(self.__permutations_delta_delta) >= THRESHOLD)
         self.__pvalue_permutation = count / self.__permutation_count
 
     def __repr__(self, header=True, sigfig=3):
@@ -540,7 +540,7 @@ class MiniMetaDelta(object):
         
         self.__permutations_weighted_delta = np.array(output)
 
-        count = sum(np.abs(self.__permutations_weighted_delta)>THRESHOLD)
+        count = sum(np.abs(self.__permutations_weighted_delta) >= THRESHOLD)
         self.__pvalue_permutation = count/self.__permutation_count
 
 
