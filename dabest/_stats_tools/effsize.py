@@ -12,6 +12,7 @@ import warnings
 from scipy.special import gamma
 from scipy.stats import mannwhitneyu
 
+_CACHE = "__file__" in globals()   # True in the .py module, False in the notebook test run
 
 # %% auto #0
 __all__ = ['two_group_difference', 'func_difference', 'cohens_d', 'cohens_h', 'hedges_g', 'cliffs_delta', 'weighted_delta']
@@ -138,7 +139,18 @@ def func_difference(control:list|tuple|np.ndarray, # NaNs are automatically disc
 
 
 # %% ../../nbs/API/effsize.ipynb #c6dd20e4
-@njit(cache=True)
+@njit(cache=_CACHE)
+def _remove_missing_observations(control, test, is_paired=None):
+    """Remove incomplete pairs together, or missing unpaired observations separately."""
+    if is_paired:
+        if len(control) != len(test):
+            raise ValueError("`control` and `test` are not the same length.")
+        complete = ~np.isnan(control) & ~np.isnan(test)
+        return control[complete], test[complete]
+    return control[~np.isnan(control)], test[~np.isnan(test)]
+
+
+@njit(cache=_CACHE)
 def cohens_d(control:list|tuple|np.ndarray,
              test:list|tuple|np.ndarray,
              is_paired:str=None # If not None, the paired Cohen's d is returned.
@@ -183,8 +195,7 @@ def cohens_d(control:list|tuple|np.ndarray,
         - https://en.wikipedia.org/wiki/Standard_deviation#Corrected_sample_standard_deviation
     """
 
-    control = control[~np.isnan(control)]
-    test    = test[~np.isnan(test)]
+    control, test = _remove_missing_observations(control, test, is_paired)
 
     pooled_sd, average_sd = _compute_standardizers(control, test)
     # pooled SD is used for Cohen's d of two independant groups.
@@ -264,8 +275,7 @@ def hedges_g(control:list|tuple|np.ndarray,
 
     # Convert to numpy arrays for speed.
     # NaNs are automatically dropped.
-    control = control[~np.isnan(control)]
-    test    = test[~np.isnan(test)]
+    control, test = _remove_missing_observations(control, test, is_paired)
 
     d = cohens_d(control, test, is_paired)
     len_c = len(control)
@@ -274,7 +284,7 @@ def hedges_g(control:list|tuple|np.ndarray,
     return correction_factor * d
 
 # %% ../../nbs/API/effsize.ipynb #8fafb111
-@njit(cache=True)
+@njit(cache=_CACHE)
 def _mann_whitney_u(x, y):
     """Numba-optimized Mann-Whitney U calculation"""
     n1, n2 = len(x), len(y)
@@ -291,7 +301,7 @@ def _mann_whitney_u(x, y):
     U1 = R1 - (n1 * (n1 + 1)) / 2
     return U1
 
-@njit(cache=True)
+@njit(cache=_CACHE)
 def _cliffs_delta_core(control, test):
     """Numba-optimized Cliff's delta calculation"""
     U = _mann_whitney_u(test, control)
@@ -310,7 +320,7 @@ def cliffs_delta(control:list|tuple|np.ndarray,
 
 
 # %% ../../nbs/API/effsize.ipynb #7a772510
-@njit(cache=True)
+@njit(cache=_CACHE)
 def _compute_standardizers(control, test):
     """
     Computes the pooled and average standard deviations for two datasets.
@@ -393,7 +403,7 @@ def _compute_hedges_correction_factor(n1,
     return out
 
 # %% ../../nbs/API/effsize.ipynb #249e5375
-@njit(cache=True)
+@njit(cache=_CACHE)
 def weighted_delta(difference, bootstrap_dist_var):
     '''
     Compute the weighted deltas where the weight is the inverse of the
