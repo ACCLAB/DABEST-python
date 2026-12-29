@@ -118,14 +118,14 @@ class TwoGroupsEffectSize(object):
         self.__ci = ci
         self.__is_proportional = proportional
         self.__ps_adjust = ps_adjust
-        self._check_errors(control, test)
 
-        # Convert to numpy arrays for speed.
-        # NaNs are automatically dropped.
+        # Remove a missing paired observation together with its counterpart.
         control = array(control)
         test = array(test)
-        self.__control = control[~isnan(control)]
-        self.__test = test[~isnan(test)]
+        self.__control, self.__test = es._remove_missing_observations(
+            control, test, self.__is_paired
+        )
+        self._check_errors(self.__control, self.__test)
         self.__permutation_count = permutation_count
 
         self.__alpha = ci2g._compute_alpha_from_ci(self.__ci)
@@ -1704,7 +1704,7 @@ class PermutationTest:
                  random_seed:int=12345,#`random_seed` is used to seed the random number generator during bootstrap resampling. This ensures that the generated permutations are replicable.
                  ps_adjust:bool=False,
                  **kwargs):
-        from ._stats_tools.effsize import two_group_difference
+        from ._stats_tools.effsize import two_group_difference, _remove_missing_observations
         from ._stats_tools.confint_2group_diff import calculate_group_var
         
 
@@ -1721,6 +1721,10 @@ class PermutationTest:
         # Set required constants and variables
         control = array(control)
         test = array(test)
+
+        # Remove a missing paired observation together with its counterpart
+        # (unpaired data: missing values are removed from each group separately).
+        control, test = _remove_missing_observations(control, test, is_paired)
 
         control_sample = control.copy()
         test_sample    = test.copy()

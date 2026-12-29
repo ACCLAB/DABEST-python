@@ -48,6 +48,8 @@ d = { 'syms': { 'dabest._stats_tools.confint_1group': { 'dabest._stats_tools.con
                                                                                                    'dabest/_stats_tools/effsize.py'),
                                              'dabest._stats_tools.effsize.func_difference': ( 'API/effsize.html#func_difference',
                                                                                               'dabest/_stats_tools/effsize.py'),
+                                             'dabest._stats_tools.effsize._remove_missing_observations': ( 'API/effsize.html#_remove_missing_observations',
+                                                                                                           'dabest/_stats_tools/effsize.py'),
                                              'dabest._stats_tools.effsize.cohens_d': ( 'API/effsize.html#cohens_d',
                                                                                        'dabest/_stats_tools/effsize.py'),
                                              'dabest._stats_tools.effsize.cohens_h': ( 'API/effsize.html#cohens_h',
