@@ -2765,6 +2765,7 @@ def sinaplot(
     palette=None,
     zorder=1,
     horizontal=False,
+    side="center",
     max_width=0.35,
     bw_method="scott",
     grid_points=256,
@@ -2825,6 +2826,7 @@ def sinaplot(
             values,
             envelope,
             tie_round=tie_round,
+            side=side,
         )
 
         if not horizontal:
@@ -2886,7 +2888,7 @@ def sinaplot(
 
                 artist = ax.scatter(
                     xpos[mask],
-                    values[mask],
+                    ypos[mask],
                     s=marker_size,
                     alpha=alpha,
                     color=color,
@@ -2966,6 +2968,7 @@ def _sina_deterministic_offsets(
     y,
     envelope,
     tie_round=10,
+    side="center",
 ):
     n = len(y)
 
@@ -3003,5 +3006,13 @@ def _sina_deterministic_offsets(
             tied_positions = np.linspace(-1, 1, count,)
 
         unit_offsets[idx] = tied_positions
+
+    if side != "center":
+        # Fold the [-1, 1] spread onto [0, 1] so points sit on one
+        # side of the group position, then orient it.
+        unit_offsets = (unit_offsets + 1) / 2
+
+        if side == "left":
+            unit_offsets = -unit_offsets
 
     return unit_offsets * envelope

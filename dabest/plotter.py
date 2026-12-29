@@ -276,6 +276,7 @@ def effectsize_df_plotter(effectsize_df: object, **plot_kwargs) -> matplotlib.fi
                     palette=plot_palette_raw,
                     zorder=1,
                     horizontal=horizontal,
+                    side=asymmetric_side,
                     **sinaplot_kwargs,
                 )
             else:
